@@ -1,0 +1,72 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; media-src 'self' file:; style-src 'self' file:; script-src 'self' file:; form-action 'none'"><link rel="stylesheet" href="offline.css"><script src="study.js" defer></script><script src="offline.js" defer></script><title>Пример исследования. Выручка по месяцам</title></head><body><header class="toolbar"><a class="brand" href="index.html">Системный аналитик</a><button class="theme-switch" type="button" hidden>Системная тема</button></header><nav><a href="index.html">Оглавление</a> <a href="23-03-006.html">← Предыдущий урок</a> <a href="23-03-008.html">Следующий урок →</a></nav><main><p class="meta">Дополнительные материалы → 3. SQL и Python</p><section class="theory-viewer big-theory lesson__theory"><section class="theory-viewer__blocking-layout-block theory-viewer__block theory-viewer__block_type_vertical-layout theory-viewer__block_layout"><section class="theory-viewer__block theory-viewer__block_type_markdown" id="2a02447b-9221-4e42-b181-fdaf4a62b31c"><div class="Markdown base-markdown base-markdown_with-gallery markdown markdown_theme_dark markdown_size_normal markdown_type_theory full-markdown"><h1>Пример исследования. Выручка по месяцам</h1><div class="paragraph">Задание: изучите, как менялась сумма выручки по месяцам.</div><div class="paragraph">Подключитесь к базе, как в предыдущем уроке:</div><div class="python code-block code-block_theme_dark"><div class="code-block__tools"><p class="code-block__lang">PYTHON</p></div><div class="scrollable-default scrollable scrollable_theme_light code-block__scrollable"><div></div><div class="scrollable__content-wrapper"><div class="scrollbar-remover scrollbar-remover_overlay-scrollbar scrollable__content-container"><div class="scrollable__content"><pre class="code-block__code-wrapper"><code class="code-block__code python"><span class="hljs-comment"># Импортируем библиотеки</span>
+<span class="hljs-keyword">import</span> pandas <span class="hljs-keyword">as</span> pd
+<span class="hljs-keyword">from</span> sqlalchemy <span class="hljs-keyword">import</span> create_engine
+
+<span class="hljs-comment"># Задаём параметры подключения к БД,</span>
+<span class="hljs-comment"># их можно узнать у администратора БД.</span>
+db_config = {
+    <span class="hljs-string">'user'</span>: <span class="hljs-string">'praktikum_student'</span>,  <span class="hljs-comment"># имя пользователя</span>
+    <span class="hljs-string">'pwd'</span>: <span class="hljs-string">'Sdf4$2;d-d30pp'</span>,  <span class="hljs-comment"># пароль, который был задан при создании подключения</span>
+    <span class="hljs-string">'host'</span>: <span class="hljs-string">'rc1e-oa2gp4mf9egcsq5k.mdb.yandexcloud.net'</span>,  <span class="hljs-comment"># адрес сервера</span>
+    <span class="hljs-string">'port'</span>: <span class="hljs-number">6432</span>,  <span class="hljs-comment"># порт подключения</span>
+    <span class="hljs-string">'db'</span>: <span class="hljs-string">'data-analyst-telecom'</span>,  <span class="hljs-comment"># название базы данных</span>
+}  
+
+<span class="hljs-comment"># Формируем строку соединения с БД</span>
+connection_string = <span class="hljs-string">'postgresql://{}:{}@{}:{}/{}'</span>.format(
+    db_config[<span class="hljs-string">'user'</span>],
+    db_config[<span class="hljs-string">'pwd'</span>],
+    db_config[<span class="hljs-string">'host'</span>],
+    db_config[<span class="hljs-string">'port'</span>],
+    db_config[<span class="hljs-string">'db'</span>]
+)
+<span class="hljs-comment"># Подключаемся к БД</span>
+engine = create_engine(connection_string) </code></pre><div></div></div></div></div><section class="scrollbar-default scrollbar scrollbar_vertical scrollbar_hidden scrollable__scrollbar scrollable__scrollbar_type_vertical"><div class="scrollbar__control-container"><div class="scrollbar__control"><div class="scrollbar__control-line"></div></div></div></section><section class="scrollbar-default scrollbar scrollbar_horizontal scrollable__scrollbar scrollable__scrollbar_type_horizontal"><div class="scrollbar__control-container"><div class="scrollbar__control"><div class="scrollbar__control-line"></div></div></div></section></div></div><div class="paragraph">В подзапросе сформируйте месяц и посчитайте для каждого месяца выручку. Но тут нужно сформировать не самый простой запрос — высчитать выручку на пользователя по месяцам. </div><div class="python code-block code-block_theme_dark"><div class="code-block__tools"><p class="code-block__lang">PYTHON</p></div><div class="scrollable-default scrollable scrollable_theme_light code-block__scrollable"><div></div><div class="scrollable__content-wrapper"><div class="scrollbar-remover scrollbar-remover_overlay-scrollbar scrollable__content-container"><div class="scrollable__content"><pre class="code-block__code-wrapper"><code class="code-block__code python">query = <span class="hljs-string">'''
+WITH agr_calls AS (SELECT user_id,
+                          DATE_TRUNC('month', call_date::timestamp) AS mo,
+                          CEILING(SUM(duration)) AS agr_duration
+                   FROM calls
+                   GROUP BY 1,2),
+     agr_mess  AS (SELECT user_id,
+                          DATE_TRUNC('month', message_date::timestamp) AS mo,
+                          COUNT(id) AS agr_message
+                   FROM messages
+                   GROUP BY 1,2),
+     agr_int   AS (SELECT user_id,
+                          DATE_TRUNC('month', session_date::timestamp) AS mo,
+                          CEILING(SUM(mb_used)/2014) AS agr_gb
+                   FROM internet
+                   GROUP BY 1,2),
+      raw_1    AS (SELECT agr_calls.user_id,
+                          agr_calls.mo,
+                          agr_duration,
+                          agr_message,
+                          agr_gb
+                   FROM agr_calls FULL JOIN agr_mess ON agr_calls.user_id = agr_mess.user_id
+                                                     AND agr_calls.mo = agr_mess.mo
+                                  FULL JOIN agr_int  ON agr_calls.user_id = agr_int.user_id
+                                                     AND agr_calls.mo = agr_int.mo),
+       raw_relis AS (SELECT raw_1.user_id,
+                            raw_1.mo,
+                            SUM(CASE WHEN agr_duration &gt; minutes_included THEN rub_per_minute*(agr_duration - minutes_included)+rub_monthly_fee ELSE rub_monthly_fee END)
+                            +SUM(CASE WHEN agr_message &gt; messages_included THEN rub_per_message*(agr_message - messages_included)+rub_monthly_fee ELSE rub_monthly_fee END)
+                            +SUM(CASE WHEN agr_gb &gt; mb_per_month_included THEN rub_per_gb*(agr_gb - mb_per_month_included)+rub_monthly_fee ELSE rub_monthly_fee END) AS revenue
+                     FROM raw_1 JOIN users ON raw_1.user_id = users.user_id 
+                                JOIN tariffs ON users.tariff = tariffs.tariff_name
+                     GROUP BY 1,2)
+SELECT mo,
+       SUM(revenue)
+FROM raw_relis
+GROUP BY mo
+ORDER BY mo
+'''</span>
+df = pd.io.sql.read_sql(query, con=engine)
+display(df) </code></pre><div></div></div></div></div><section class="scrollbar-default scrollbar scrollbar_vertical scrollbar_compact scrollable__scrollbar scrollable__scrollbar_type_vertical"><div class="scrollbar__control-container"><div class="scrollbar__control"><div class="scrollbar__control-line"></div></div></div></section><section class="scrollbar-default scrollbar scrollbar_horizontal scrollbar_compact scrollable__scrollbar scrollable__scrollbar_type_horizontal"><div class="scrollbar__control-container"><div class="scrollbar__control"><div class="scrollbar__control-line"></div></div></div></section></div></div><div class="paragraph">Получаем результат:</div><div class="paragraph"><div class="downloadable-image"><img alt="" class="image image_expandable" src="images/dd7e970fe4f3f1c6fbf7.png"></div></div><div class="paragraph">Теперь можно строить итоговый график. Для отображения динамики во времени подойдёт линейный график.</div><div class="python code-block code-block_theme_dark"><div class="code-block__tools"><p class="code-block__lang">PYTHON</p></div><div class="scrollable-default scrollable scrollable_theme_light code-block__scrollable"><div></div><div class="scrollable__content-wrapper"><div class="scrollbar-remover scrollbar-remover_overlay-scrollbar scrollable__content-container"><div class="scrollable__content"><pre class="code-block__code-wrapper"><code class="code-block__code python">plt.figure(figsize=(<span class="hljs-number">15</span>,<span class="hljs-number">5</span>), dpi= <span class="hljs-number">80</span>)
+plt.plot(<span class="hljs-string">'mo'</span>, <span class="hljs-string">'sum'</span>, data=df, color=<span class="hljs-string">'tab:red'</span>, linestyle=<span class="hljs-string">'--'</span>, marker=<span class="hljs-string">'o'</span>)
+plt.xticks(ticks=df[<span class="hljs-string">'mo'</span>], labels=df[<span class="hljs-string">'mo'</span>], 
+           rotation=<span class="hljs-number">45</span>, fontsize=<span class="hljs-number">12</span>, horizontalalignment=<span class="hljs-string">'center'</span>, alpha=<span class="hljs-number">.7</span>)
+plt.yticks(fontsize=<span class="hljs-number">12</span>, alpha=<span class="hljs-number">.7</span>)
+plt.xticks(fontsize=<span class="hljs-number">12</span>, alpha=<span class="hljs-number">.7</span>)
+plt.title(<span class="hljs-string">"Изменение выручки помесячно"</span>, fontsize=<span class="hljs-number">16</span>)
+plt.grid(axis=<span class="hljs-string">'both'</span>, alpha=<span class="hljs-number">.3</span>)
+plt.show() </code></pre><div></div></div></div></div><section class="scrollbar-default scrollbar scrollbar_vertical scrollbar_hidden scrollable__scrollbar scrollable__scrollbar_type_vertical"><div class="scrollbar__control-container"><div class="scrollbar__control"><div class="scrollbar__control-line"></div></div></div></section><section class="scrollbar-default scrollbar scrollbar_horizontal scrollbar_hidden scrollable__scrollbar scrollable__scrollbar_type_horizontal"><div class="scrollbar__control-container"><div class="scrollbar__control"><div class="scrollbar__control-line"></div></div></div></section></div></div><div class="paragraph">Задание выполнено.</div><div class="paragraph"><div class="downloadable-image"><img alt="" class="image image_expandable" src="images/75e985ca802c27c716a2.png"></div></div></div></section></section></section><p><button type="button" class="mark-read" aria-pressed="false">Отметить прочитанным</button></p></main><nav><a href="index.html">Оглавление</a> <a href="23-03-006.html">← Предыдущий урок</a> <a href="23-03-008.html">Следующий урок →</a></nav></body></html>
